@@ -1,1 +1,1 @@
-# How-to-use-AI
+# ai-literacy-app
