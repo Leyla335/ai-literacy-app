@@ -1,0 +1,26 @@
+# Render Blueprint: in Render choose New > Blueprint and pick this repository.
+# Secrets marked sync: false are typed into the Render dashboard, never into this file.
+services:
+  - type: web
+    name: ai-literacy-app
+    runtime: node
+    plan: free
+    region: frankfurt # keep it close to the Neon database
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build && npm run db:deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 26
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: RESEARCHER_EMAILS
+        sync: false
+      # Added in Part 8: OPENAI_API_KEY, OPENAI_MODEL, SANDBOX_CAP
