@@ -1,0 +1,168 @@
+// The full database schema for the foundation (Part 1 of the build guide).
+// Only B changes this file, so migrations never clash. Need a field? Ask B.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma" // generated code, not committed
+}
+
+// Connection settings live in server/prisma.config.ts (migrations)
+// and server/src/lib/db.ts (the running app).
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String          @id @default(uuid())
+  email        String          @unique
+  passwordHash String
+  displayName  String
+  createdAt    DateTime        @default(now())
+  participant  Participant?
+  events       Event[]
+  attempts     Attempt[]
+  estimates    ScoreEstimate[]
+  prompts      Prompt[]
+  progress     Progress?
+  runs         MissionRun[]
+}
+
+/// Study only: a user who agreed to take part (SR16). Everyone else is a plain user.
+model Participant {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentAt       DateTime
+  formOrder       String // "AB" or "BA"
+  yearOfStudy     Int?
+  priorChatbotUse String?
+}
+
+/// Loaded from content files by the import script (Part 3).
+model Mission {
+  id      String @id // e.g. "u3-b1-trip"
+  unit    Int
+  setKey  String // e.g. "facts"
+  orderNo Int
+  version Int
+  data    Json // steps, branches, claims, feedback
+
+  @@index([unit, setKey, orderNo])
+}
+
+/// SR21: stored once, never regenerated. A changed answer gets a new id.
+model AiAnswer {
+  id          String   @id
+  text        String
+  model       String
+  generatedAt DateTime
+}
+
+/// Check desk library (Part 7). The search column is added later by A's migration.
+model Source {
+  id          String    @id
+  title       String
+  kind        String // news, map, law, journal, encyclopedia, blog, forum, ...
+  body        String
+  hidden      String? // text only the raw-text viewer shows
+  url         String? // real sources only
+  publisher   String?
+  publishedOn DateTime?
+  snapshotAt  DateTime? // when the saved copy was taken
+}
+
+/// Where a student is inside a mission, so they can resume (Part 4).
+model MissionRun {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  missionId   String
+  state       Json // RunState from @app/shared
+  startedAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  completedAt DateTime?
+
+  @@unique([userId, missionId])
+}
+
+/// One decision on one claim or test item.
+model Attempt {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  missionId  String
+  claimId    String
+  decision   String // "accept" | "reject"
+  markedPart String?
+  confidence Int // 0 to 10
+  correct    Boolean
+  checked    Boolean // opened a source before deciding
+  msSpent    Int
+  createdAt  DateTime @default(now())
+
+  @@index([userId, missionId])
+}
+
+/// SR13: guessed score for a set versus the real one.
+model ScoreEstimate {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  setKey    String
+  estimated Int
+  actual    Int
+  createdAt DateTime @default(now())
+}
+
+model Prompt {
+  id         String       @id @default(uuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  context    String // "exercise" | "sandbox" | "pretest" | "posttest"
+  missionId  String?
+  stepId     String?
+  text       String
+  revision   String?
+  reflection String?
+  response   String?
+  createdAt  DateTime     @default(now())
+  scores     JudgeScore[]
+
+  @@index([userId, context])
+}
+
+model JudgeScore {
+  id            String @id @default(uuid())
+  promptId      String
+  prompt        Prompt @relation(fields: [promptId], references: [id], onDelete: Cascade)
+  principle     String // C, L, E, A, R
+  score         Int // 0 to 2
+  reason        String?
+  rubricVersion String
+}
+
+model Progress {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  setsMastered String[]
+  points       Int       @default(0)
+  badges       String[]
+  streak       Int       @default(0)
+  lastActiveOn DateTime?
+  storyFlags   Json      @default("{}") // story memory, e.g. { "cvBuilt": true }
+}
+
+/// Every click that matters (Part 5).
+model Event {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String
+  missionId  String?
+  stepId     String?
+  payload    Json
+  clientTime DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type])
+}
