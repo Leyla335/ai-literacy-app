@@ -1,4 +1,4 @@
-# How to Use AI?
+# AI literacy app
 
 A story-based learning app that teaches university students to use AI tools well. Students follow a
 companion character through short missions in which they judge AI answers, write and improve prompts,
@@ -73,4 +73,4 @@ docker run -d --name ai-db -e POSTGRES_PASSWORD=app -p 5432:5432 postgres:18
 
 ## Team
 
-Capstone project by Huseyn, Leyla and Rubabe.
+Senior Design Project by Huseyn, Leyla and Rubabe.
